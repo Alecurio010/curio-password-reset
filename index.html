@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#05070c">
+  <title>Conferma account · CURIO</title>
+  <style>
+    :root{color-scheme:dark;--bg:#05070c;--panel:#0b101b;--line:#253044;--blue:#2563eb;--cyan:#38bdf8;--orange:#f97316;--muted:#aab5c7}
+    *{box-sizing:border-box}body{margin:0;min-height:100vh;padding:24px 16px;display:grid;place-items:center;background:radial-gradient(circle at 50% 0%,#102044 0,transparent 42%),var(--bg);font:16px/1.5 system-ui,-apple-system,Segoe UI,sans-serif;color:#f5f7fb}
+    main{width:min(100%,480px);background:linear-gradient(180deg,#101a2b,var(--panel));border:1px solid var(--line);border-radius:24px;padding:30px;box-shadow:0 24px 80px #0008}.brand{font-weight:850;letter-spacing:.18em;font-size:25px}.brand span{color:var(--orange)}
+    h1{font-size:25px;line-height:1.2;margin:26px 0 10px}p{color:var(--muted);margin:0 0 18px}.status{padding:14px;border:1px solid var(--line);border-radius:13px;margin:20px 0;color:#dce7f7}.status.ok{border-color:#176b4a;color:#bbf7d0}.status.error{border-color:#9f3434;color:#fecaca}
+    .note{font-size:13px;margin-top:22px}a{color:#7dd3fc}button{border:0;border-radius:12px;background:var(--blue);color:white;padding:13px 17px;font:700 15px system-ui;cursor:pointer;margin-top:8px}
+  </style>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body>
+<main>
+  <div class="brand">CURIO<span>.</span></div>
+  <h1 id="title">Stiamo verificando il tuo indirizzo…</h1>
+  <p id="intro">Attendi qualche secondo senza chiudere questa pagina.</p>
+  <div class="status" id="status">Verifica in corso…</div>
+  <p class="note">Quando la verifica è completata, torna alla pagina o al file CURIO, apri la sezione Account e accedi con la tua email e password. La conferma viene registrata da Supabase anche se CURIO è aperto in un'altra scheda.</p>
+</main>
+<script>
+(async function(){
+  const SUPABASE_URL='https://xinmrlkjphyldmahbgev.supabase.co';
+  const SUPABASE_KEY='sb_publishable_BzDp9bBCrCa-Vuz7ITr1_w_XQN2pnq_';
+  const title=document.getElementById('title'), intro=document.getElementById('intro'), status=document.getElementById('status');
+  function show(message,kind){status.textContent=message;status.className='status'+(kind?' '+kind:'');}
+  const params=new URLSearchParams(location.search);
+  const hash=new URLSearchParams(location.hash.replace(/^#/,'').replace(/^\?/,'') );
+  const error=params.get('error_description')||hash.get('error_description')||params.get('error')||hash.get('error');
+  if(error){title.textContent='Non è stato possibile completare la verifica';intro.textContent='Il link potrebbe essere scaduto o già utilizzato.';show(decodeURIComponent(error.replace(/\+/g,' ')),'error');return;}
+  if(!window.supabase?.createClient){title.textContent='Connessione non disponibile';intro.textContent='Controlla la connessione internet e ricarica questa pagina.';show('Libreria di autenticazione non caricata.','error');return;}
+  const client=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY,{auth:{detectSessionInUrl:true,flowType:'implicit',persistSession:true,autoRefreshToken:true}});
+  try{
+    // La libreria rileva e salva gli eventuali token restituiti dal link di conferma.
+    const {data,error}=await client.auth.getSession();
+    if(error) throw error;
+    if(data.session){title.textContent='Indirizzo email confermato!';intro.textContent='Il tuo account CURIO è pronto.';show('Verifica completata con successo. Ora puoi tornare a CURIO ed effettuare l’accesso.','ok');}
+    else {
+      // In alcuni flussi la conferma è eseguita lato server e il redirect non contiene una sessione.
+      // Evitiamo di dichiarare la verifica riuscita senza prova: mostriamo istruzioni chiare.
+      title.textContent='Link ricevuto';intro.textContent='Sei arrivato alla pagina di ritorno di CURIO.';show('Non è stata restituita una sessione a questa pagina. Torna a CURIO e prova ad accedere: se Supabase segnala che l’email non è confermata, richiedi un nuovo link.','');
+    }
+  }catch(e){title.textContent='Verifica non completata';intro.textContent='Non siamo riusciti a leggere la risposta di Supabase.';show(e?.message||'Errore durante la verifica.','error');}
+})();
+</script>
+</body>
+</html>
